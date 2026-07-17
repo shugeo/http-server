@@ -89,9 +89,10 @@ namespace http
             Socket workSocket = mSocket.accept();
             // TODO: here should be processing thread get from thread pool. And if all threads are already
             // occupied, 501 response should be generated instead
+            std::thread t([this](Socket socket)->void
             {
                 std::string request;
-                auto bytesCounter = workSocket.receive(request);
+                auto bytesCounter = socket.receive(request);
                 if (bytesCounter < 0)
                 {
                     applicationLog::exitWithError("Failed to read bytes from client socket connection");
@@ -99,17 +100,20 @@ namespace http
 
                 std::ostringstream ss;
                 ss << "------ Received Request from client ------\n\n";
+                ss << "Request size: " << bytesCounter << ":" << request.size() << "\n";
                 ss << request;;
                 applicationLog::log(ss.str());
-                std::string response = makeResponse(request);
-                bytesCounter = workSocket.send(response);
+                std::string response = this->makeResponse(request);
+                bytesCounter = socket.send(response);
                 std::cout << "Response is ==> " << response << std::endl;
 
                 if (bytesCounter != response.size()) {
                     applicationLog::log("Error sending response to client");
                 }
-                workSocket.close();
-            }
+                socket.close();
+            }, std::move(workSocket));
+            t.detach();
+
         }
     }
 

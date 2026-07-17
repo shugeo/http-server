@@ -22,12 +22,14 @@ namespace http {
         }
     }
 
-    Socket::Socket(Socket const &other):
+    Socket::Socket(Socket&& other) noexcept:
         Socket(other.mSocket, other.mSocketAddress, other.mSocketAddressLength)
     {
+        other.mSocket = INVALID_SOCKET;
+        other.mSocketAddressLength = 0;
     }
 
-    Socket::Socket(int socket, sockaddr_in const& socketAddress, unsigned int socketAddressLength):
+    Socket::Socket(int socket, sockaddr_in const& socketAddress, unsigned int socketAddressLength) noexcept:
         mSocket(socket),
         mSocketAddress(socketAddress),
         mSocketAddressLength(socketAddressLength)
@@ -68,8 +70,7 @@ namespace http {
         if (acceptedSocket < 0) {
             throw std::runtime_error("Cannot accept connection from socket");
         }
-        Socket newSocket(acceptedSocket, saddress, saddress_length);
-        return newSocket;
+        return Socket(acceptedSocket, saddress, saddress_length);
     }
     ssize_t Socket::receive(std::string& request) {
         if (isValid()) {

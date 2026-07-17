@@ -14,8 +14,9 @@ namespace http {
     class Socket {
     public:
         Socket();
-        Socket(int socket, sockaddr_in const& socketAddress, unsigned int socketAddressLength);
-        Socket(Socket const& other);
+        Socket(int socket, sockaddr_in const& socketAddress, unsigned int socketAddressLength) noexcept;
+        Socket(Socket const& other) = delete;
+        Socket(Socket&& other) noexcept;
 
         virtual ~Socket();
 
