@@ -21,6 +21,7 @@ namespace http
 
         ~Server();
         void run();
+        static void process();
     private:
         std::string mDocumentRoot;
         std::string mIPAddress;

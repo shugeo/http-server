@@ -8,6 +8,7 @@
 #include <thread>
 #include <queue>
 
+#include "Config.h"
 #include "Socket.h"
 
 namespace {
@@ -150,4 +151,16 @@ namespace http
         return ss.str();
     }
 
+    void Server::process() {
+
+        for (size_t id = 0; id < config::Config::get()->serverCount(); id++) {
+            std::thread server([](size_t id) {
+                config::ServerNode serverConfig = config::Config::get()->server(id);
+                Server server(serverConfig.documentRoot, serverConfig.ip, serverConfig.port);
+                server.run();
+            }, id);
+            server.detach();
+            config::Config::get()->general().capacity--;
+        }
+    }
 } // namespace http

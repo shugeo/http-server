@@ -1,22 +1,20 @@
 #include <iostream>
 #include <stdexcept>
-
+#include "Config.h"
 #include "http_server.h"
 
-int main()
+// main routine:
+// load config;
+// run server;
+// finalize config;
+int main(int argc, char** argv)
 {
-    try {
-        http::Server server = http::Server("/home/www", "0.0.0.0", 8080);
-        server.run();
-    }
-    catch (std::exception& e) {
-        std::cerr << "There is a problem: " << e.what() << std::endl;
-        return 1;
-    }
-    catch (...) {
-        std::cerr << "Critical error. Exiting..." << std::endl;
-        return 2;
-    }
+    if (argc == 2)
+        config::Config::initialize(argv[1]);
+    else
+        config::Config::initialize("/etc/http/server.yaml");
 
+    http::Server::process();
+    config::Config::finalize();
     return 0;
 }
