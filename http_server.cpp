@@ -1,3 +1,4 @@
+#include <csignal>
 #include <fstream>
 #include <http_server.h>
 
@@ -31,6 +32,18 @@ namespace applicationLog
 
 namespace http
 {
+    static bool gDone = false;
+
+    void doneRoutine(int signum) {
+        if (signum == SIGINT || signum == SIGQUIT || signum == SIGTERM) {
+            gDone = true;
+            std::cout << "All done. Quiting..." << std::endl;
+        }
+        else {
+            std::cerr << "Unknown signal " << signum << std::endl;
+            gDone = true;
+        }
+    }
 
     Server::Server(std::string documentRoot, std::string ipAddress, int port) :
         mDocumentRoot(documentRoot),
@@ -152,15 +165,27 @@ namespace http
     }
 
     void Server::process() {
+        gDone = false;
+        signal(SIGINT, doneRoutine);
+        signal(SIGTERM, doneRoutine);
 
         for (size_t id = 0; id < config::Config::get()->serverCount(); id++) {
             std::thread server([](size_t id) {
                 config::ServerNode serverConfig = config::Config::get()->server(id);
-                Server server(serverConfig.documentRoot, serverConfig.ip, serverConfig.port);
+                std::string serverIP("0.0.0.0");
+                if (serverConfig.ip != "*") {
+                    serverIP = serverConfig.ip;
+                }
+                Server server(serverConfig.documentRoot, serverIP, serverConfig.port);
                 server.run();
             }, id);
             server.detach();
             config::Config::get()->general().capacity--;
         }
+        /* main loop */
+        while (!gDone) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+        }
+        std::cout << "\nDone!" << std::endl;
     }
 } // namespace http
