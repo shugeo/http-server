@@ -58,7 +58,7 @@ namespace config {
         if (id > (serverCount() - 1)) throw std::out_of_range("Cannot access server with id " + std::to_string(id));
         return mServerConfigs[id];
     }
-    
+
     GeneralConfig& Config::general() {
         return mGeneralConfig;
     }
@@ -90,8 +90,6 @@ namespace YAML {
 
             if (node["capacity"]) {
                 std::string capacityStr = node["capacity"].as<std::string>();
-                std::cout << "Capacity: " << capacityStr << std::endl;
-                std::cout << "100% capacity for this system is " << coreNumber << std::endl;
                 if (!capacityStr.empty() && capacityStr.length() < 4) {
                     if (capacityStr.rfind('%') == (capacityStr.length() - 1))
                         rhs.capacity = coreNumber * std::stoi(capacityStr) / 100;
