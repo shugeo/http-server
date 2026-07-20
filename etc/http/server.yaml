@@ -1,0 +1,14 @@
+general:
+  name: "Media HTTP Server"
+  debug: true
+  capacity: 75%
+
+servers:
+  - root: "/home/www"
+    ip: "*"
+    port: 8080
+  - root: "/home/www"
+    ip: "192.168.200.129"
+    port: 8081
+    ssl: secured.crt
+
