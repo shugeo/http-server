@@ -8,13 +8,11 @@
 #include <string>
 #include <thread>
 #include <queue>
+#include <openssl/err.h>
+#include <openssl/ssl.h>
 
 #include "Config.h"
 #include "Socket.h"
-
-namespace {
-    const int BUFFER_SIZE = 30720;
-}
 
 namespace applicationLog
 {
@@ -45,12 +43,14 @@ namespace http
         }
     }
 
-    Server::Server(std::string documentRoot, std::string ipAddress, int port) :
+    Server::Server(std::string documentRoot, std::string ipAddress, int port, std::string const& sslCert, std::string const& sslKey, std::string const& sslPassword) :
         mDocumentRoot(documentRoot),
         mIPAddress(ipAddress),
+        mPort(port),
         mSocket(),
         mIncomingMessage(),
-        mServerMessage("<!DOCTYPE html><html lang=\"en\"><body><h1> 404 </h1><p> The page you requested does not exist</p></body></html>")
+        mServerMessage("<!DOCTYPE html><html lang=\"en\"><body><h1> 404 </h1><p> The page you requested does not exist</p></body></html>"),
+        mSslContext(nullptr)
     {
         mSocket.bindToAddress(ipAddress, port);
 
@@ -60,6 +60,41 @@ namespace http
             ss << "Failed to start server with PORT: " << port;
             applicationLog::log(ss.str());
         }
+        if (sslCert != "") {
+            const SSL_METHOD* method = TLS_server_method();
+            mSslContext = SSL_CTX_new(method);
+            if (!mSslContext) {
+                    ERR_print_errors_fp(stderr);
+                    throw std::runtime_error("Cannot create TLS context for TLS Server method.");
+            }
+            //// paths of our SSL Certs
+            if (sslPassword != "") {
+                // set password for key here as callback data to context
+                SSL_CTX_set_default_passwd_cb_userdata(reinterpret_cast<SSL_CTX*>(mSslContext), const_cast<char *>(sslPassword.c_str()));
+            }
+            auto err = SSL_CTX_use_certificate_chain_file(reinterpret_cast<SSL_CTX*>(mSslContext), sslCert.c_str());
+            std::cout << "Set certificate file: " << sslCert << " with status " << std::boolalpha << (err == 1)<< std::endl;
+
+            err = SSL_CTX_use_PrivateKey_file(reinterpret_cast<SSL_CTX*>(mSslContext), sslKey.c_str(), SSL_FILETYPE_PEM);
+            std::cout << "Set key file: " << sslKey << " with status " << std::boolalpha << (err == 1)<< std::endl;
+
+            SSL_CTX_set_options(reinterpret_cast<SSL_CTX *>(mSslContext), SSL_OP_NO_SSLv2 | SSL_OP_NO_SSLv3 | SSL_OP_NO_TLSv1 | SSL_OP_NO_TLSv1_1);
+            SSL_CTX_set_min_proto_version(reinterpret_cast<SSL_CTX *>(mSslContext), TLS1_2_VERSION);
+
+#ifdef SSL_CTX_set_ecdh_auto
+            SSL_CTX_set_ecdh_auto(reinterpret_cast<SSL_CTX *>(mSslContext), 1);
+#else
+            {
+                EC_KEY *ec_key = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+                if (ec_key) {
+                    SSL_CTX_set_tmp_ecdh(reinterpret_cast<SSL_CTX *>(mSslContext), ec_key);
+                    EC_KEY_free(ec_key);
+                }
+            }
+#endif
+            SSL_CTX_set_cipher_list(reinterpret_cast<SSL_CTX *>(mSslContext), "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:HIGH:!aNULL:!eNULL:!MD5:!RC4");
+        }
+
     }
 
     Server::~Server()
@@ -94,40 +129,68 @@ namespace http
         std::ostringstream ss;
         ss << "\n*** Listening on ADDRESS: " << mSocket.ipAddress() << " PORT: " << mSocket.port() << " ***\n\n";
         applicationLog::log(ss.str());
+        SSL* ssl = nullptr;
 
-        int bytesReceived;
+        if (mSslContext) {
+            ssl = SSL_new(reinterpret_cast<SSL_CTX *>(mSslContext));
+            std::cout << "The server " << mDocumentRoot << " " << mIPAddress << ":" << mPort << " is started with SSL support " << std::endl;
+        }
 
         while (true)
         {
             applicationLog::log("====== Waiting for a new connection ======\n\n\n");
             Socket workSocket = mSocket.accept();
+
+            if (ssl) {
+                SSL_set_fd(ssl, workSocket.socket());
+            }
+
             // TODO: here should be processing thread get from thread pool. And if all threads are already
             // occupied, 501 response should be generated instead
-            std::thread t([this](Socket socket)->void
+            std::thread t([this](Socket socket, SSL* sslHandle)->void
             {
                 std::string request;
-                auto bytesCounter = socket.receive(request);
-                if (bytesCounter < 0)
-                {
-                    applicationLog::exitWithError("Failed to read bytes from client socket connection");
+                size_t bytesCounter = 0;
+                if (sslHandle == nullptr) {
+                    std::cout << "Client connected with plain request." << std::endl;
+                    bytesCounter = socket.receive(request);
+                    if (bytesCounter < 0)
+                    {
+                        applicationLog::exitWithError("Failed to read bytes from client socket connection");
+                    }
                 }
-
+                else {
+                    SSL_accept(sslHandle);
+                    request.resize(30720);
+                    bytesCounter = SSL_read(sslHandle, request.data(), request.size());
+                    if (bytesCounter == 0) {
+                        std::cout << "Client disconnected without request given." << std::endl;
+                        return;
+                    }
+                    request.resize(bytesCounter);
+                    std::cout << "SSL request: " << request << std::endl;
+                    std::cout << "-------------------------------------------------------------------" << std::endl;
+                }
                 std::ostringstream ss;
                 ss << "------ Received Request from client ------\n\n";
                 ss << "Request size: " << bytesCounter << ":" << request.size() << "\n";
                 ss << request;;
                 applicationLog::log(ss.str());
                 std::string response = this->makeResponse(request);
-                bytesCounter = socket.send(response);
+                if (sslHandle) {
+                    bytesCounter = SSL_write(sslHandle, response.data(), response.size());
+                }
+                else {
+                    bytesCounter = socket.send(response);
+                }
                 std::cout << "Response is ==> " << response << std::endl;
 
                 if (bytesCounter != response.size()) {
                     applicationLog::log("Error sending response to client");
                 }
                 socket.close();
-            }, std::move(workSocket));
+            }, std::move(workSocket), ssl);
             t.detach();
-
         }
     }
 
@@ -176,7 +239,7 @@ namespace http
                 if (serverConfig.ip != "*") {
                     serverIP = serverConfig.ip;
                 }
-                Server server(serverConfig.documentRoot, serverIP, serverConfig.port);
+                Server server(serverConfig.documentRoot, serverIP, serverConfig.port, serverConfig.sslCert, serverConfig.sslKey, serverConfig.sslPassword);
                 server.run();
             }, id);
             server.detach();

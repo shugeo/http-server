@@ -74,10 +74,9 @@ namespace http {
     }
     ssize_t Socket::receive(std::string& request) {
         if (isValid()) {
-            char buffer[kBufferSize];
-            ssize_t readBytes = ::recv(mSocket, buffer, kBufferSize, 0);
-            buffer[readBytes] = '\0';
-            request = buffer;
+            request.resize(kBufferSize);
+            ssize_t readBytes = ::recv(mSocket, request.data(), kBufferSize, 0);
+            request.resize(readBytes);
             return readBytes;
         }
         return -1L;

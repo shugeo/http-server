@@ -8,7 +8,7 @@ add_executable(http-server http_server.cpp main.cpp Socket.cpp
         Config.h)
 target_include_directories(http-server PRIVATE .)
 
-target_link_libraries(http-server yaml-cpp)
+target_link_libraries(http-server yaml-cpp ssl crypto)
 
 # specify the C++ standard
 set(CMAKE_CXX_STANDARD 17)

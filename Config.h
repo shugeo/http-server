@@ -12,7 +12,9 @@ namespace config {
         std::string documentRoot;
         std::string ip;
         unsigned short port;
-        std::string ssl;
+        std::string sslCert;
+        std::string sslKey;
+        std::string sslPassword;
     };
 
     struct GeneralConfig {

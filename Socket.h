@@ -30,6 +30,7 @@ namespace http {
         void close(void);
         [[nodiscard]] unsigned int port(void) const { return mPort; }
         [[nodiscard]] std::string ipAddress(void) const { return mIPAddress; }
+        [[nodiscard]] int socket(void) const { return mSocket; }
 
     private:
         int mSocket;
