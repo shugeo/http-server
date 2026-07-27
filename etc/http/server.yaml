@@ -1,5 +1,15 @@
+# Config for Example HTTP Server
+# ----------------------------------------------------------------
+# Example HTTP server has basic config for section general:
+#    name
+#    debug flag (default is on)
+#    capacity - number of cores with in the current system.
+#        Can be set in percentage for total number of cores (% suffix) or
+#        real number of used cores (number without suffix)
+#
+#
 general:
-  name: "Media HTTP Server"
+  name: "Example HTTP Server"
   debug: true
   capacity: 75%
 
@@ -10,5 +20,5 @@ servers:
   - root: "/home/www"
     ip: "192.168.200.129"
     port: 8081
-    ssl: secured.crt
+    ssl: [ example.crt, example.key ]
 

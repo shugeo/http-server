@@ -17,7 +17,8 @@ namespace http
         Server(Server const&) = delete;
         Server& operator=(Server const&) = delete;
 
-        explicit Server(std::string documentRoot, std::string ipAddress, int port);
+        explicit Server(std::string documentRoot, std::string ipAddress, int port, std::string const& sslCert = "",
+            std::string const& sslKey = "", std::string const& sslPassword = "");
 
         ~Server();
         void run();
@@ -25,9 +26,11 @@ namespace http
     private:
         std::string mDocumentRoot;
         std::string mIPAddress;
+        int mPort;
         Socket mSocket;
         long mIncomingMessage;
         std::string mServerMessage;
+        void* mSslContext;
 
         int start();
         void stop();

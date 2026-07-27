@@ -74,7 +74,28 @@ namespace YAML {
             rhs.ip = node["ip"].as<std::string>();
             rhs.port = node["port"].as<unsigned short>();
             if (node["ssl"]) {
-                rhs.ssl = node["ssl"].as<std::string>();
+                std::vector<std::string> ssl;
+                ssl = node["ssl"].as<std::vector<std::string>>();
+
+                if (ssl.empty()) {
+                    // this is wrong
+                    std::cerr << "Error with ssl config: array of string expected." << std::endl;
+                    return false;
+                }
+                if (ssl.size() == 2) {
+                    // the case when we have certificate and key filenames
+                    rhs.sslCert = ssl[0]; // TODO: maybe use Config::kSSLCertificate = 0 and Config::kSSLKey = 1
+                    rhs.sslKey  = ssl[1]; //       to improve this
+                }
+                else if (ssl.size() == 3) {
+                    rhs.sslCert = ssl[0];
+                    rhs.sslKey  = ssl[1];
+                    rhs.sslPassword = ssl[2];
+                }
+                else {
+                    std::cerr << "Error with ssl config: expected array of strings with 2 or 3 components. But " << ssl.size() << " given." << std::endl;
+                    return false;
+                }
             }
             return true;
         }
