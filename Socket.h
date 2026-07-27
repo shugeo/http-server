@@ -14,7 +14,7 @@ namespace http {
     class Socket {
     public:
         Socket();
-        Socket(int socket, sockaddr_in const& socketAddress, unsigned int socketAddressLength) noexcept;
+        Socket(int socket, sockaddr_in const& socketAddress, unsigned int socketAddressLength, void* sslHandle = nullptr) noexcept;
         Socket(Socket const& other) = delete;
         Socket(Socket&& other) noexcept;
 
@@ -22,7 +22,7 @@ namespace http {
 
         [[nodiscard]] bool isValid() const { return mSocket != INVALID_SOCKET; }
         void bindToAddress(std::string const& address, int port);
-        Socket accept(void);
+        Socket accept(void* sslContext = nullptr) noexcept;
         int listen(int backlog);
         operator sockaddr* ();
         ssize_t receive(std::string& buffer);
@@ -31,13 +31,14 @@ namespace http {
         [[nodiscard]] unsigned int port(void) const { return mPort; }
         [[nodiscard]] std::string ipAddress(void) const { return mIPAddress; }
         [[nodiscard]] int socket(void) const { return mSocket; }
-
+        [[nodiscard]] bool isSecure(void) const { return mSslHandle != nullptr; }
     private:
         int mSocket;
         struct sockaddr_in mSocketAddress;
         unsigned int mSocketAddressLength;
         std::string mIPAddress;
         unsigned int mPort;
+        void* mSslHandle;
 
         enum {
             kBufferSize = 30720

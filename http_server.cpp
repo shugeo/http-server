@@ -19,6 +19,7 @@ namespace applicationLog
     void log(const std::string &message)
     {
         std::cout << message << std::endl;
+        std::cout.flush();
     }
 
     void exitWithError(const std::string &errorMessage)
@@ -131,65 +132,46 @@ namespace http
         applicationLog::log(ss.str());
         SSL* ssl = nullptr;
 
-        if (mSslContext) {
-            ssl = SSL_new(reinterpret_cast<SSL_CTX *>(mSslContext));
-            std::cout << "The server " << mDocumentRoot << " " << mIPAddress << ":" << mPort << " is started with SSL support " << std::endl;
-        }
-
         while (true)
         {
             applicationLog::log("====== Waiting for a new connection ======\n\n\n");
-            Socket workSocket = mSocket.accept();
-
-            if (ssl) {
-                SSL_set_fd(ssl, workSocket.socket());
-            }
+            Socket workSocket = mSocket.accept(mSslContext);
 
             // TODO: here should be processing thread get from thread pool. And if all threads are already
             // occupied, 501 response should be generated instead
-            std::thread t([this](Socket socket, SSL* sslHandle)->void
+            std::thread t([this](Socket socket)->void
             {
                 std::string request;
-                size_t bytesCounter = 0;
-                if (sslHandle == nullptr) {
-                    std::cout << "Client connected with plain request." << std::endl;
+                ssize_t bytesCounter = 0;
+
+                std::cout << "Client connected with " << (socket.isSecure()?"secured":"plain") << " request." << std::endl;
+                try {
                     bytesCounter = socket.receive(request);
                     if (bytesCounter < 0)
                     {
-                        applicationLog::exitWithError("Failed to read bytes from client socket connection");
+                        applicationLog::log("Failed to read bytes from client socket connection");
+                        throw std::runtime_error("Failed to read bytes from client socket connection");
                     }
-                }
-                else {
-                    SSL_accept(sslHandle);
-                    request.resize(30720);
-                    bytesCounter = SSL_read(sslHandle, request.data(), request.size());
-                    if (bytesCounter == 0) {
-                        std::cout << "Client disconnected without request given." << std::endl;
-                        return;
-                    }
-                    request.resize(bytesCounter);
-                    std::cout << "SSL request: " << request << std::endl;
-                    std::cout << "-------------------------------------------------------------------" << std::endl;
-                }
-                std::ostringstream ss;
-                ss << "------ Received Request from client ------\n\n";
-                ss << "Request size: " << bytesCounter << ":" << request.size() << "\n";
-                ss << request;;
-                applicationLog::log(ss.str());
-                std::string response = this->makeResponse(request);
-                if (sslHandle) {
-                    bytesCounter = SSL_write(sslHandle, response.data(), response.size());
-                }
-                else {
-                    bytesCounter = socket.send(response);
-                }
-                std::cout << "Response is ==> " << response << std::endl;
 
-                if (bytesCounter != response.size()) {
-                    applicationLog::log("Error sending response to client");
+                    std::ostringstream ss;
+                    ss << "------ Received Request from client ------\n\n";
+                    ss << "Request size: " << bytesCounter << ":" << request.size() << "\n";
+                    ss << request;;
+                    applicationLog::log(ss.str());
+                    std::string response = this->makeResponse(request);
+                    bytesCounter = socket.send(response);
+                    std::cout << "Response is ==> " << response << std::endl;
+
+                    if (bytesCounter != response.size()) {
+                        applicationLog::log("Error sending response to client");
+                    }
+                }
+                catch (std::exception& e) {
+                    applicationLog::log(e.what());
+                    std::cerr << "There is an exception with processed request: " << e.what() << std::endl;
                 }
                 socket.close();
-            }, std::move(workSocket), ssl);
+            }, std::move(workSocket));
             t.detach();
         }
     }
