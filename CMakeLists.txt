@@ -5,7 +5,9 @@ project(http-server)
 find_package(yaml-cpp REQUIRED)
 add_executable(http-server http_server.cpp main.cpp Socket.cpp
         Config.cpp
-        Config.h)
+        Config.h
+        IHttpRequest.cpp
+        IHttpRequest.h)
 target_include_directories(http-server PRIVATE .)
 
 target_link_libraries(http-server yaml-cpp ssl crypto)
