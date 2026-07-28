@@ -13,6 +13,13 @@
 
 #include "Config.h"
 #include "Socket.h"
+#include "GetRequest.h"
+#include "PutRequest.h"
+#include "PostRequest.h"
+#include "DeleteRequest.h"
+#include "HeadRequest.h"
+#include "OptionsRequest.h"
+#include "ConnectRequest.h"
 
 namespace applicationLog
 {
@@ -176,32 +183,34 @@ namespace http
         }
     }
 
-    std::string Server::makeResponse(std::string const& request) {
-        if (request.rfind("GET", 0) == 0) {
-            std::string htmlFile = mDocumentRoot + "/index.html";
-            std::string response;
-            std::cout << "Requested page is " << htmlFile << std::endl;
-            std::ifstream ifs(htmlFile.c_str(),std::ios::in | std::ios::binary | std::ios::ate);
-            if (!ifs.is_open()) {
-                std::ostringstream ss;
-                std::string notFoundFile = mDocumentRoot + "/404.html";
-                std::ifstream nff(notFoundFile.c_str(),std::ios::binary | std::ios::ate);
-                auto nffSize = nff.tellg();
-                nff.seekg(0, std::ios::beg);
+    std::string Server::makeResponse(std::string const& requestText) {
+        std::unique_ptr<IHttpRequest> pRequest;
 
-                ss << "HTTP/1.1 404 NotFound\nContent-Type: text/html\nContent-Length: " << nffSize << "\n\n"
-                   << nff.rdbuf();
+        if (requestText.rfind("GET ", 0) == 0) {
+            pRequest = std::make_unique<GetRequest>(mDocumentRoot, requestText);
+        }
+        else if (requestText.rfind("POST ", 0) == 0) {
+            pRequest = std::make_unique<PostRequest>(mDocumentRoot, requestText);
+        }
+        else if (requestText.rfind("PUT ", 0) == 0) {
+            pRequest = std::make_unique<PutRequest>(mDocumentRoot, requestText);
+        }
 
-                return ss.str();
-            }
-            auto fileSize = ifs.tellg();
-            ifs.seekg(0, std::ios::beg);
+        else if (requestText.rfind("DELETE ", 0) == 0) {
+            pRequest = std::make_unique<DeleteRequest>(mDocumentRoot, requestText);
+        }
+        else if (requestText.rfind("HEAD ", 0) == 0) {
+            pRequest = std::make_unique<HeadRequest>(mDocumentRoot, requestText);
+        }
+        else if (requestText.rfind("OPTIONS ", 0) == 0) {
+            pRequest = std::make_unique<OptionsRequest>(mDocumentRoot, requestText);
+        }
+        else if (requestText.rfind("CONNECT ", 0) == 0) {
+            pRequest = std::make_unique<ConnectRequest>(mDocumentRoot, requestText);
+        }
 
-            std::ostringstream ss;
-            ss << "HTTP/1.1 200 OK\nContent-Type: text/html\nContent-Length: " << fileSize << "\n\n"
-               << ifs.rdbuf();
-
-            return ss.str();
+        if (pRequest != nullptr) {
+            return pRequest->response();
         }
         std::ostringstream ss;
         ss << "HTTP/1.1 400 BadRequest\n\n";

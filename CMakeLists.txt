@@ -7,7 +7,21 @@ add_executable(http-server http_server.cpp main.cpp Socket.cpp
         Config.cpp
         Config.h
         IHttpRequest.cpp
-        IHttpRequest.h)
+        IHttpRequest.h
+        GetRequest.cpp
+        GetRequest.h
+        PostRequest.cpp
+        PostRequest.h
+        PutRequest.cpp
+        PutRequest.h
+        DeleteRequest.cpp
+        DeleteRequest.h
+        HeadRequest.cpp
+        HeadRequest.h
+        OptionsRequest.cpp
+        OptionsRequest.h
+        ConnectRequest.cpp
+        ConnectRequest.h)
 target_include_directories(http-server PRIVATE .)
 
 target_link_libraries(http-server yaml-cpp ssl crypto)

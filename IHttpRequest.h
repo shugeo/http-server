@@ -23,8 +23,8 @@ namespace http {
         IHttpRequest();
         virtual ~IHttpRequest();
         virtual std::string response() = 0;
-        virtual std::string const& getMethodName() const = 0;
-        virtual ERequestMethod method() const = 0;
+        [[nodiscard]] virtual std::string getMethodName() const = 0;
+        [[nodiscard]] virtual ERequestMethod method() const = 0;
     };
 } // http
 
