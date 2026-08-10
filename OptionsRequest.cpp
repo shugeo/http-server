@@ -5,13 +5,18 @@
 #include "OptionsRequest.h"
 #include <sstream>
 #include <fstream>
+#include <iostream>
 
 namespace http {
     OptionsRequest::OptionsRequest(std::string const& documentRoot, const std::string& requestText)
         :
         mDocumentRoot(documentRoot),
         mRequestText(requestText)
-    {}
+    {
+        std::cout << "Options Request for document root:" << mDocumentRoot << std::endl;
+        std::cout << ">>" << mRequestText << "<<" << std::endl;
+    }
+    
     std::string OptionsRequest::response() {
         //
         //   The OPTIONS method represents a request for information about the communication options available on
@@ -52,7 +57,11 @@ namespace http {
         //   MUST NOT include a Max-Forwards field
         //
         std::ostringstream os;
-        os << "HTTP/1.1 200 OK\r\n\r\n";
+        os << "HTTP/1.1 204 No Content\r\n"; // no content - this request is needed to get server properties, not to show user some feedback
+        os << "Allow: GET, HEAD, POST, PUT, DELETE, OPTIONS\r\n"; // this server support GET, HEAD, POST, PUT, DELETE and OPTIONS requests
+        os << "Access-Control-Allow-Origin: *\r\n"; // no restriction for clients
+        os << "Access-Control-Allow-Headers: Content-Type\r\n"; // content-type clause is highly expected
+        os << "Access-Control-Allow-Max-Age: 1800\r\n"; // only 30 minutes for connection timeout (keep-alive for 30 minutes)
 
         return os.str();
     }

@@ -163,11 +163,14 @@ namespace http
                     std::ostringstream ss;
                     ss << "------ Received Request from client ------\n\n";
                     ss << "Request size: " << bytesCounter << ":" << request.size() << "\n";
-                    ss << request;;
+                    auto pos = request.find("\r\n\r\n");
+
+                    ss << request.substr(0, pos);;
                     applicationLog::log(ss.str());
                     std::string response = this->makeResponse(request);
                     bytesCounter = socket.send(response);
-                    std::cout << "Response is ==> " << response << std::endl;
+                    pos = response.find("\n\n");
+                    std::cout << "Response size: " << bytesCounter << std::endl;
 
                     if (bytesCounter != response.size()) {
                         applicationLog::log("Error sending response to client");
