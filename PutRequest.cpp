@@ -3,6 +3,7 @@
 //
 
 #include <sstream>
+#include <fstream>
 
 #include "PutRequest.h"
 
@@ -49,8 +50,33 @@ namespace http {
         // Unless otherwise specified for a particular entity-header, the entity-headers in the PUT request SHOULD be
         // applied to the resource created or modified by the PUT.
 
+        std::stringstream ss(mRequestText);
+        std::string requestMethod;
+        std::string requestURI;
+        std::string padding;
+        ss >> requestMethod;
+        ss >> requestURI;
+        ss >> padding;
+        while (padding != "") {
+            std::getline(ss, padding);
+        }
+        std::ifstream f(mDocumentRoot + requestURI);
+        std::string responseCode = "HTTP/1.1 201 Created\r\n";
+
+        if (!f.good()) {
+            responseCode = "HTTP/1.1 204 No Content\r\n";
+            f.close();
+        }
+
+        std::ofstream putFile(mDocumentRoot + requestURI, std::ios::out);
         std::ostringstream os;
-        os << "HTTP/1.0 204 No Content\r\n";
+        if (putFile.is_open()) {
+            putFile << ss.rdbuf();
+            os << responseCode;
+        }
+        else {
+            os << "HTTP/1.1 403 Forbidden\r\n";
+        }
         return os.str();
     }
 
