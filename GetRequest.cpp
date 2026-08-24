@@ -6,6 +6,7 @@
 #include <iostream>
 #include <sstream>
 #include <fstream>
+#include <filesystem>
 
 namespace http {
     GetRequest::~GetRequest() {}
@@ -25,27 +26,37 @@ namespace http {
         if (requestURI == "/")
             requestURI = "/index.html";
 
-        std::ifstream ifs(mDocumentRoot + requestURI, std::ios::in | std::ios::ate);
+        std::filesystem::path path(mDocumentRoot + requestURI);
+        if (std::filesystem::exists(path)) {
+            std::ifstream ifs(mDocumentRoot + requestURI, std::ios::in | std::ios::ate);
 
-        if (!ifs.is_open()) {
+            if (!ifs.is_open()) {
+                ss << "HTTP/1.1 500 Internal Error\n\n\n";
+                return ss.str();
+            }
+
+            auto fileSize = ifs.tellg();
+            ifs.seekg(0, std::ios::beg);
+
             std::ostringstream oss;
-            std::string notFoundFile = mDocumentRoot + "/404.html";
-            std::ifstream nff(notFoundFile.c_str(),std::ios::binary | std::ios::ate);
-            auto nffSize = nff.tellg();
-            nff.seekg(0, std::ios::beg);
+            oss << "HTTP/1.1 200 OK\n"
+                << "Content-Type: text/html\n"
+                << "Content-Length: " << fileSize << "\n\n"
+                << ifs.rdbuf();
 
-            ss << "HTTP/1.1 404 NotFound\nContent-Type: text/html\nContent-Length: " << nffSize << "\n\n"
-               << nff.rdbuf();
-
-            return ss.str();
+            return oss.str();
         }
 
-        auto fileSize = ifs.tellg();
-        ifs.seekg(0, std::ios::beg);
-
         std::ostringstream oss;
-        oss << "HTTP/1.1 200 OK\nContent-Type: text/html\nContent-Length: " << fileSize << "\n\n"
-           << ifs.rdbuf();
+        std::string notFoundFile = mDocumentRoot + "/404.html";
+        std::ifstream nff(notFoundFile.c_str(),std::ios::binary | std::ios::ate);
+        auto nffSize = nff.tellg();
+        nff.seekg(0, std::ios::beg);
+
+        oss << "HTTP/1.1 404 Not Found\n"
+            << "Content-Type: text/html\n"
+            << "Content-Length: " << nffSize << "\n\n"
+            << nff.rdbuf();
 
         return oss.str();
     }

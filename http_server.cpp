@@ -8,6 +8,7 @@
 #include <string>
 #include <thread>
 #include <queue>
+#include <unordered_map>
 #include <openssl/err.h>
 #include <openssl/ssl.h>
 
@@ -183,42 +184,62 @@ namespace http
                 socket.close();
             }, std::move(workSocket));
             t.detach();
+            tasks.emplace(std::move(t));
         }
     }
 
     std::string Server::makeResponse(std::string const& requestText) {
         std::unique_ptr<IHttpRequest> pRequest;
+        std::stringstream ss(requestText);
+        std::string method;
+        std::string uri;
+        std::string padding;
+        std::unordered_map<std::string, std::string> headers;
 
-        if (requestText.rfind("GET ", 0) == 0) {
+        ss >> method;
+        ss >> uri;
+        ss >> padding;
+        do {
+           std::getline(ss, padding);
+           auto pos = padding.find(": ");
+            if (pos == std::string::npos) break;
+           headers[padding.substr(0, pos)] = padding.substr(pos + 2);
+        }
+        while (padding != "");
+
+        for (auto di : headers) {
+            std::cout << ">> " << di.first << ": " << di.second << std::endl;
+        }
+
+        if (method == "GET") {
             pRequest = std::make_unique<GetRequest>(mDocumentRoot, requestText);
         }
-        else if (requestText.rfind("POST ", 0) == 0) {
+        else if (method == "POST") {
             pRequest = std::make_unique<PostRequest>(mDocumentRoot, requestText);
         }
-        else if (requestText.rfind("PUT ", 0) == 0) {
+        else if (method == "PUT") {
             pRequest = std::make_unique<PutRequest>(mDocumentRoot, requestText);
         }
-
-        else if (requestText.rfind("DELETE ", 0) == 0) {
+        else if (method == "DELETE") {
             pRequest = std::make_unique<DeleteRequest>(mDocumentRoot, requestText);
         }
-        else if (requestText.rfind("HEAD ", 0) == 0) {
+        else if (method == "HEAD") {
             pRequest = std::make_unique<HeadRequest>(mDocumentRoot, requestText);
         }
-        else if (requestText.rfind("OPTIONS ", 0) == 0) {
+        else if (method == "OPTIONS") {
             pRequest = std::make_unique<OptionsRequest>(mDocumentRoot, requestText);
         }
-        else if (requestText.rfind("CONNECT ", 0) == 0) {
+        else if (method == "CONNECT") {
             pRequest = std::make_unique<ConnectRequest>(mDocumentRoot, requestText);
         }
 
         if (pRequest != nullptr) {
             return pRequest->response();
         }
-        std::ostringstream ss;
-        ss << "HTTP/1.1 400 BadRequest\n\n";
+        std::ostringstream oss;
+        oss << "HTTP/1.1 400 BadRequest\n\n";
 
-        return ss.str();
+        return oss.str();
     }
 
     void Server::process() {
